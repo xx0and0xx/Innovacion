@@ -60,7 +60,7 @@ En el plan gratuito de GitHub, Pages solo funciona con repositorios públicos. L
 - Cada navegador recibe un identificador propio, guardado en el equipo. Si alguien cambia de navegador, se sentará como una persona nueva; el facilitador puede quitar puestos sobrantes desde la carpeta.
 - **Revolver** reparte las carpetas sin que a nadie le toque la suya y evitando, cuando se puede, que le toque una de su misma área. Las carpetas vacías quedan por fuera.
 - Todo queda en la hoja: después de la sesión puedes revisar problemas, preguntas, ideas y votos en sus pestañas.
-- Hay 8 cartas de restricción, en orden aleatorio en cada sesión. Puedes cambiarlas en la lista `CARTAS` de `index.html`.
+- Hay 9 cartas de restricción, en orden aleatorio en cada sesión. Puedes cambiarlas en la lista `CARTAS` de `index.html`.
 - Las restricciones se acumulan: en la ronda 3, las ideas deben cumplir las tres cartas volteadas. Las ideas de rondas anteriores quedan marcadas con un botón **Ajustar** para adaptarlas a la nueva restricción.
 - Cualquier persona sentada puede voltear una carta después de revolver las carpetas. Solo se voltea una carta por ronda: la siguiente se puede voltear cuando termine el tiempo de la ronda, o antes si el facilitador pulsa Detener. Al voltearla, todos ven la carta en grande con el nombre de quien la volteó.
 - Si cambias el código del Apps Script, crea una nueva versión de la implementación (Implementar > Gestionar implementaciones > Editar > Nueva versión).

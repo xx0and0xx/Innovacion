@@ -45,6 +45,8 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,3.2vw,32px);m
 
 .aviso{background:#3a2f1c;border:1px solid #6b5630;color:#f6e6c2;border-radius:10px;padding:10px 14px;font-size:14px}
 .aviso[hidden]{display:none}
+.aviso.nueva{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#4a2a20;border-color:var(--accent)}
+.aviso.nueva[hidden]{display:none}
 
 .fac{display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .fac[hidden]{display:none}
@@ -77,8 +79,8 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,3.2vw,32px);m
   border:clamp(8px,1.5vw,18px) solid var(--wood);
   box-shadow:0 0 0 2px #3a2615, 0 30px 60px rgba(0,0,0,.5), inset 0 0 80px rgba(0,0,0,.35)}
 .mesa::after{content:"";position:absolute;inset:6%;border-radius:50%;border:1px dashed rgba(255,255,255,.08)}
-.centro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:14px;z-index:2}
-.cartas{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:540px}
+.centro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max-content;max-width:94%;display:flex;flex-direction:column;align-items:center;gap:14px;z-index:2}
+.cartas{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:620px}
 .carta{position:relative;width:58px;height:82px;background:none;border:0;padding:0;border-radius:8px}
 .carta .in{position:relative;display:block;width:100%;height:100%;transition:transform .25s}
 .carta:hover .in{transform:translateY(-4px)}
@@ -280,6 +282,7 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,3.2vw,32px);m
   </header>
 
   <div class="aviso" id="aviso" hidden></div>
+  <div class="aviso nueva" id="nueva" hidden>Hay una versión nueva de la mesa. <button class="btn-pri" type="button" id="recargar">Recargar ahora</button></div>
 
   <section class="fac" id="fac" hidden aria-label="Controles de quien facilita">
     <div class="fac-fila" id="fac-fases"><span class="fac-et">Fase</span></div>
@@ -350,6 +353,7 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,3.2vw,32px);m
 (function(){
 "use strict";
 const $=s=>document.querySelector(s);
+const APP_VERSION='2026-11-30.4';
 
 const AREAS=[
   {id:'comercial',nombre:'Comercial',corto:'Comercial',color:'#ead08f'},
@@ -365,14 +369,15 @@ const FASES=[
   {id:'cierre',n:'Cierre',min:15,a:'Las tres ideas más votadas pasan al mini pitch en parejas: problema, idea, primer paso y quién lo haría.'}
 ];
 const CARTAS=[
-  {t:'Sin presupuesto',d:'La idea no puede costar ni un peso.'},
+  {t:'Para personas ciegas',d:'Tiene que funcionar para alguien que no puede ver: nada puede depender de lo visual.'},
   {t:'Todo por chat',d:'Tiene que funcionar completa dentro de una conversación de WhatsApp.'},
   {t:'Hazlo al revés',d:'Piensa cómo empeorar el problema y luego invierte cada idea.'},
   {t:'Que lo haga el usuario',d:'El cliente o el estudiante resuelve el problema por sí mismo.'},
-  {t:'Con lo que hay',d:'Solo puedes usar herramientas, personas y recursos que ya existen en la empresa.'},
+  {t:'Con la mamá de alguien',d:'La idea tiene que involucrar a la mamá de alguien: del cliente, del estudiante o de alguien del equipo.'},
   {t:'En un solo paso',d:'La persona debe resolverlo con una sola acción: un clic, un mensaje o una respuesta.'},
   {t:'Sin pantallas',d:'La idea no puede usar ninguna tecnología.'},
-  {t:'Una sola persona',d:'Diséñala para un usuario concreto, con nombre propio.'}
+  {t:'Una sola persona',d:'Diséñala para un usuario concreto, con nombre propio.'},
+  {t:'Algo con verduras',d:'La idea tiene que incluir verduras de alguna forma.'}
 ];
 
 /* ===== CONFIGURACIÓN: pega aquí la URL de tu Apps Script (termina en /exec) ===== */
@@ -657,7 +662,7 @@ function clickCarta(i){
     const n={...(S.estado||{}),volteadas:[...e.volteadas,i],activa:i,timerFin:ahora()+5*60000,volteadaPor:S.me};
     if(e.fase==='problemas'||e.fase==='pregunta') n.fase='ideas';
     S.estado=n; schedule();
-    enqueue('mesa',()=>enviar({accion:'voltear',id:S.me,carta:i})).catch(err=>{toast(err&&err.error==='acción desconocida'?'Falta actualizar el Apps Script: pega el código nuevo y crea una nueva versión de la implementación.':(err&&typeof err.error==='string'?err.error:'No se pudo voltear la carta. Intenta de nuevo.'));});
+    enqueue('mesa',()=>enviar({accion:'voltear',id:S.me,carta:i,total:CARTAS.length})).catch(err=>{toast(err&&err.error==='acción desconocida'?'Falta actualizar el Apps Script: pega el código nuevo y crea una nueva versión de la implementación.':(err&&typeof err.error==='string'?err.error:'No se pudo voltear la carta. Intenta de nuevo.'));});
     return;
   }
   const volteadas=[...e.volteadas,i];
@@ -1015,6 +1020,17 @@ async function iniciar(){
   renderLogin();
   sondeo();
 }
+/* Aviso de versión nueva: GitHub Pages deja la página en caché unos minutos */
+async function revisarVersion(){
+  if(location.protocol==='file:') return;
+  try{
+    const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});
+    const m=(await r.text()).match(/APP_VERSION='([^']+)'/);
+    if(m&&m[1]!==APP_VERSION) $('#nueva').hidden=false;
+  }catch(_){}
+}
+$('#recargar').addEventListener('click',()=>{location.replace(location.pathname+'?v='+Date.now()+location.hash);});
+setTimeout(revisarVersion,8000);setInterval(revisarVersion,60000);
 iniciar();
 })();
 </script>

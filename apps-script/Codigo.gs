@@ -76,7 +76,8 @@ function doPost(e) {
       }
       case 'voltear': {
         const carta = Number(b.carta);
-        if (!Number.isInteger(carta) || carta < 0 || carta > 7) return json({ ok: false, error: 'Esa carta no existe.' });
+        const total = Math.min(30, Math.max(1, Number(b.total) || 8));
+        if (!Number.isInteger(carta) || carta < 0 || carta >= total) return json({ ok: false, error: 'Esa carta no existe.' });
         if (!buscarFila('participantes', b.id)) return json({ ok: false, error: 'Siéntate a la mesa para poder voltear cartas.' });
         const est = leerEstado();
         const volteadas = Array.isArray(est.volteadas) ? est.volteadas : [];
@@ -87,7 +88,7 @@ function doPost(e) {
         if (Number.isInteger(est.activa) && typeof est.timerFin === 'number' && est.timerFin > ahora + 3000) {
           return json({ ok: false, error: 'Alguien ya volteó la carta de esta ronda. Espera a que termine el tiempo.' });
         }
-        if (!Array.isArray(est.mazo) || est.mazo.length !== 8) est.mazo = barajar([0, 1, 2, 3, 4, 5, 6, 7]);
+        if (!Array.isArray(est.mazo) || est.mazo.length !== total) est.mazo = barajar(Array.from({ length: total }, function (_, i) { return i; }));
         est.volteadas = volteadas.concat([carta]);
         est.activa = carta;
         est.timerFin = ahora + 5 * 60000;
