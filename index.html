@@ -312,7 +312,7 @@ const CARTAS=[
 ];
 
 /* ===== CONFIGURACIÓN: pega aquí la URL de tu Apps Script (termina en /exec) ===== */
-const API_URL='';
+const API_URL='https://script.google.com/macros/s/AKfycbyRpDgYytk9ShT3Og9jJtzZ7y2av_j6PXjqUDN-WxD0GoiQ6-o4DGJUiIu9guzSWfirfw/exec';
 /* ================================================================================== */
 function apiUrl(){try{const q=new URLSearchParams(location.search).get('api');if(q&&/^https:\/\/script\.google\.com\//.test(q))return q;}catch(_){}return API_URL;}
 const S={api:false,clave:null,offset:0,me:null,owner:false,canWrite:true,conn:'cargando',
