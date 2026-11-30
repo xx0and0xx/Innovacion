@@ -50,7 +50,7 @@ En el plan gratuito de GitHub, Pages solo funciona con repositorios públicos. L
 | 5–12 | Dolores reales | Temporizador de 7 min; cada quien llena su carpeta |
 | 12–14 | Revolver | Pulsa Revolver: las carpetas viajan por la mesa |
 | 14–19 | ¿Cómo podríamos…? | Temporizador de 5 min |
-| 19–34 | Ideas con restricción | Voltea una carta por ronda (cada carta arranca 5 min solos) |
+| 19–34 | Ideas con restricción | Invita a alguien distinto a voltear la carta de cada ronda (cada carta arranca 5 min solos) |
 | 34–40 | Votación | Pasa a Votación: se abre el muro, 3 votos por persona |
 | 40–55 | Cierre y mini pitch | Pasa a Cierre: ranking; las 3 ideas top se trabajan en salas de Meet |
 | 55–60 | Compromisos | Pulsa Copiar resumen y pégalo en un correo |
@@ -60,5 +60,7 @@ En el plan gratuito de GitHub, Pages solo funciona con repositorios públicos. L
 - Cada navegador recibe un identificador propio, guardado en el equipo. Si alguien cambia de navegador, se sentará como una persona nueva; el facilitador puede quitar puestos sobrantes desde la carpeta.
 - **Revolver** reparte las carpetas sin que a nadie le toque la suya y evitando, cuando se puede, que le toque una de su misma área. Las carpetas vacías quedan por fuera.
 - Todo queda en la hoja: después de la sesión puedes revisar problemas, preguntas, ideas y votos en sus pestañas.
-- Por defecto hay 8 cartas de restricción. Puedes cambiarlas en la lista `CARTAS` de `index.html`.
+- Hay 8 cartas de restricción, en orden aleatorio en cada sesión. Puedes cambiarlas en la lista `CARTAS` de `index.html`.
+- Cualquier persona sentada puede voltear una carta después de revolver las carpetas. Solo se voltea una carta por ronda: la siguiente se puede voltear cuando termine el tiempo de la ronda, o antes si el facilitador pulsa Detener. Al voltearla, todos ven la carta en grande con el nombre de quien la volteó.
+- Si cambias el código del Apps Script, crea una nueva versión de la implementación (Implementar > Gestionar implementaciones > Editar > Nueva versión).
 - Cualquier persona con el enlace puede escribir en su propio puesto. Para una sesión interna es suficiente; no la uses para datos sensibles.

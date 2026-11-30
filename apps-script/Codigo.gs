@@ -40,7 +40,7 @@ function doGet(e) {
 function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (err) { return json({ ok: false, error: 'mensaje inválido' }); }
-  const admin = ['estado', 'quitar', 'reiniciar'];
+  const admin = ['estado', 'quitar', 'reiniciar']; // 'voltear' lo puede usar cualquier persona sentada
   if (admin.indexOf(b.accion) >= 0 && b.clave !== CLAVE_FACILITADOR) return json({ ok: false, error: 'clave' });
   if (admin.indexOf(b.accion) < 0 && !idValido(b.id)) return json({ ok: false, error: 'identificador inválido' });
 
@@ -72,6 +72,28 @@ function doPost(e) {
       case 'votar': {
         const v = (Array.isArray(b.ideas) ? b.ideas : []).filter(function (x) { return typeof x === 'string'; }).slice(0, 3);
         guardarFila('votos', b.id, [b.id, JSON.stringify(v)]);
+        break;
+      }
+      case 'voltear': {
+        const carta = Number(b.carta);
+        if (!Number.isInteger(carta) || carta < 0 || carta > 7) return json({ ok: false, error: 'Esa carta no existe.' });
+        if (!buscarFila('participantes', b.id)) return json({ ok: false, error: 'Siéntate a la mesa para poder voltear cartas.' });
+        const est = leerEstado();
+        const volteadas = Array.isArray(est.volteadas) ? est.volteadas : [];
+        if (volteadas.indexOf(carta) >= 0) break;
+        if (!est.asign || !Object.keys(est.asign).length) return json({ ok: false, error: 'Las cartas se voltean después de revolver las carpetas.' });
+        if (est.fase === 'votacion' || est.fase === 'cierre') return json({ ok: false, error: 'La ronda de ideas ya terminó.' });
+        const ahora = Date.now();
+        if (Number.isInteger(est.activa) && typeof est.timerFin === 'number' && est.timerFin > ahora + 3000) {
+          return json({ ok: false, error: 'Alguien ya volteó la carta de esta ronda. Espera a que termine el tiempo.' });
+        }
+        if (!Array.isArray(est.mazo) || est.mazo.length !== 8) est.mazo = barajar([0, 1, 2, 3, 4, 5, 6, 7]);
+        est.volteadas = volteadas.concat([carta]);
+        est.activa = carta;
+        est.timerFin = ahora + 5 * 60000;
+        est.volteadaPor = b.id;
+        if (!est.fase || est.fase === 'problemas' || est.fase === 'pregunta') est.fase = 'ideas';
+        guardarFila('estado', 'estado', ['estado', JSON.stringify(est)]);
         break;
       }
       case 'estado': {
@@ -112,6 +134,16 @@ function leerTodo() {
 
   try { cache.put(CACHE_KEY, JSON.stringify(datos), 20); } catch (err) { /* demasiado grande para la caché */ }
   return datos;
+}
+
+function leerEstado() {
+  const f = buscarFila('estado', 'estado');
+  const e = f ? parse(f.valores[1], {}) : {};
+  return e && typeof e === 'object' ? e : {};
+}
+function barajar(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
 }
 
 /* ---------- utilidades de hoja ---------- */
