@@ -167,6 +167,20 @@ h1{font-family:var(--display);font-weight:800;font-size:clamp(24px,3.2vw,32px);m
 .ideas li .tx{overflow-wrap:anywhere}
 .ideas li .tg{display:block;font-size:11px;color:#8a6d34;font-weight:700;margin-top:2px}
 .x{background:transparent;border:0;color:#9b4a38;font-weight:700;padding:0 4px;font-size:16px;line-height:1}
+.pila{display:flex;flex-direction:column;gap:6px}
+.cartica b{display:flex;align-items:center;gap:8px}
+.cartica em{font-style:normal;font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--accent);color:#fff;border-radius:99px;padding:1px 8px}
+.cartica.vieja{background:#4a3f30;padding:7px 12px}
+.cartica.vieja b{font-size:14px}
+.cartica.vieja span{font-size:12px}
+.ideas li.vieja{background:#f3e6c4;border-left:4px solid var(--accent)}
+.ideas li.editando{background:#fff;border:2px solid var(--accent)}
+.ideas .ed{display:flex;flex-direction:column;gap:8px;width:100%}
+.ajustar{margin-top:6px;background:var(--accent);color:#fff;border:0;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:700}
+.aviso-aj{background:#fbe3d9;color:#7a2e1f;border-radius:8px;padding:8px 10px;font-weight:600}
+.acum{margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.acum-nota{font-size:12px !important;color:var(--accent) !important;font-weight:700}
+.revela .suma{font-size:15px;font-weight:700;color:var(--manila);text-align:center;max-width:420px}
 .ok{font-size:12px;color:#3f7a57;font-weight:700;min-height:16px}
 
 .muro{position:fixed;inset:0;z-index:15;background:rgba(20,27,24,.97);overflow:auto;padding:22px clamp(16px,3vw,32px) 40px}
@@ -322,7 +336,7 @@ const AREAS=[
 const FASES=[
   {id:'problemas',n:'Dolores reales',min:7,a:'Abre tu carpeta y escribe hasta 3 problemas reales de tu área: qué pasa, a quién le pasa y cada cuánto. Cuando todos terminen, quien facilita pulsa Revolver.'},
   {id:'pregunta',n:'¿Cómo podríamos…?',min:5,a:'Abre la carpeta que te tocó, elige uno de sus problemas y reescríbelo como una pregunta que empiece por "¿Cómo podríamos…?".'},
-  {id:'ideas',n:'Ideas con restricción',min:15,a:'Cada ronda empieza cuando alguien voltea una carta al azar. Escribe en la carpeta que te tocó todas las ideas que puedas, respetando la restricción.'},
+  {id:'ideas',n:'Ideas con restricción',min:15,a:'Cada ronda empieza cuando alguien voltea una carta al azar. Las restricciones se acumulan: escribe ideas que cumplan todas las cartas volteadas y ajusta las de rondas anteriores.'},
   {id:'votacion',n:'Votación',min:6,a:'Reparte 3 votos entre las ideas de los demás. En el muro las ideas aparecen sin autor.'},
   {id:'cierre',n:'Cierre',min:15,a:'Las tres ideas más votadas pasan al mini pitch en parejas: problema, idea, primer paso y quién lo haría.'}
 ];
@@ -343,7 +357,7 @@ const API_URL='https://script.google.com/macros/s/AKfycbyRpDgYytk9ShT3Og9jJtzZ7y
 function apiUrl(){try{const q=new URLSearchParams(location.search).get('api');if(q&&/^https:\/\/script\.google\.com\//.test(q))return q;}catch(_){}return API_URL;}
 const S={api:false,clave:null,offset:0,me:null,owner:false,canWrite:true,conn:'cargando',
   estado:null,part:new Map(),carp:new Map(),aport:new Map(),votos:new Map(),
-  abierta:null,draft:null,vistas:new Set(),cartasListas:false,muroOculto:false,soloFacilitar:false,lastRevuelto:undefined,
+  abierta:null,draft:null,editando:null,vistas:new Set(),cartasListas:false,muroOculto:false,soloFacilitar:false,lastRevuelto:undefined,
   ultimaFase:null,fEls:new Map(),loaded:false};
 
 function el(tag,props,...kids){
@@ -430,6 +444,12 @@ function problemas(id){const d=S.carp.get(id);const p=d&&Array.isArray(d.problem
 function problemasLlenos(id){return problemas(id).filter(s=>s.trim());}
 function holderOf(ownerId){const a=est().asign;return Object.keys(a).find(r=>a[r]===ownerId)||null;}
 function aporteDe(id){const a=S.aport.get(id)||{};return {carpeta:typeof a.carpeta==='string'?a.carpeta:null,hmw:typeof a.hmw==='string'?a.hmw:'',ideas:Array.isArray(a.ideas)?a.ideas.filter(i=>i&&typeof i.t==='string'&&typeof i.k==='string'):[]};}
+/* Restricciones acumuladas: ids de CARTAS en el orden en que se voltearon */
+function enJuego(){const e=est();return e.volteadas.map(i=>e.mazo[i]).filter(c=>Number.isInteger(c)&&CARTAS[c]);}
+function ultimaCarta(){const l=enJuego();return l.length?l[l.length-1]:null;}
+/* Restricciones que cumplía una idea: todas las volteadas hasta la carta con que se escribió */
+function cartasDeIdea(c){const l=enJuego();const p=l.indexOf(c);if(p>=0)return l.slice(0,p+1);return Number.isInteger(c)&&CARTAS[c]?[c]:[];}
+function nombresCartas(l){return l.map(c=>CARTAS[c].t).join(' + ');}
 function misVotos(){const v=S.votos.get(S.me);return v&&Array.isArray(v.ideas)?v.ideas.filter(x=>typeof x==='string'):[];}
 
 /* ---------- render ---------- */
@@ -543,14 +563,20 @@ function renderFranja(e){
   const quiereMuro=(e.fase==='votacion'||e.fase==='cierre')&&S.muroOculto;
   if(quiereMuro&&!acc){acc=el('button',{class:'btn acc',type:'button',onclick:()=>{S.muroOculto=false;schedule();}},'Abrir el muro de ideas');b.append(acc);}
   if(!quiereMuro&&acc) acc.remove();
-  if(e.activa!==null&&e.volteadas.includes(e.activa)){
-    const c=CARTAS[e.mazo[e.activa]];
-    $('#b-restr-et').textContent='Restricción de la ronda '+(e.volteadas.indexOf(e.activa)+1);
-    $('#b-restr-gr').textContent=c.t; $('#b-restr-tx').textContent=c.d;
+  const l=enJuego(); const box=$('#b-restr');
+  if(l.length){
+    const nueva=CARTAS[l[l.length-1]];
+    box.replaceChildren(
+      el('span',{class:'et',text:'Ronda '+l.length+' · '+l.length+(l.length===1?' restricción en juego':' restricciones acumuladas')}),
+      el('span',{class:'gr',text:nueva.t}),
+      el('p',{text:nueva.d}),
+      l.length>1?el('ol',{class:'acum'},l.slice(0,-1).map(c=>el('li',{text:CARTAS[c].t}))):null,
+      l.length>1?el('p',{class:'acum-nota',text:'Las ideas deben cumplir todas a la vez.'}):null);
   } else {
-    $('#b-restr-et').textContent='Restricción de la ronda';
-    $('#b-restr-gr').textContent='Ninguna carta volteada';
-    $('#b-restr-tx').textContent='Al empezar cada ronda de ideas, cualquier persona de la mesa voltea una carta al azar.';
+    box.replaceChildren(
+      el('span',{class:'et',text:'Restricciones'}),
+      el('span',{class:'gr',text:'Ninguna carta volteada'}),
+      el('p',{text:'En cada ronda alguien voltea una carta al azar. Las restricciones se van sumando: las ideas deben cumplirlas todas.'}));
   }
 }
 
@@ -571,11 +597,13 @@ let revelaT=null;
 function revelar(c,quienId){
   const r=$('#revela');
   const quien=quienId&&S.part.has(quienId)?(quienId===S.me?'Volteaste':nombre(S.part.get(quienId))+' volteó'):'Se volteó';
+  const l=enJuego(); const previas=l.slice(0,-1);
   r.replaceChildren(
-    el('span',{class:'quien',text:quien+' la carta de esta ronda'}),
+    el('span',{class:'quien',text:quien+' la carta de la ronda '+l.length}),
     el('div',{class:'grande'},el('span',{class:'in'},
       el('span',{class:'cara dorso',text:'?'}),
-      el('span',{class:'cara frente'},el('small',{text:'Restricción'}),el('b',{text:c.t}),el('span',{text:c.d})))),
+      el('span',{class:'cara frente'},el('small',{text:previas.length?'Nueva restricción':'Restricción'}),el('b',{text:c.t}),el('span',{text:c.d})))),
+    previas.length?el('span',{class:'suma',text:'Se suma a: '+nombresCartas(previas)}):null,
     el('span',{class:'quien',text:'Toca para volver a la mesa'}));
   r.hidden=false;
   clearTimeout(revelaT);revelaT=setTimeout(()=>{r.hidden=true;},6500);
@@ -708,10 +736,17 @@ function agregarIdea(){
   if(!t) return;
   const ap=aporteDe(S.me);
   if(ap.ideas.length>=40){toast('Llegaste a 40 ideas. Borra alguna para agregar otra.');return;}
-  const idea={k:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,c:e.activa!==null?e.mazo[e.activa]:null};
+  const idea={k:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t,c:ultimaCarta()};
   S.draft.idea='';
   guardarAporte({ideas:[...ap.ideas,idea]});
   setTimeout(()=>$('#idea')?.focus(),20);
+}
+function ajustarIdea(k){
+  const t=(S.draft&&S.draft.edit||'').trim().slice(0,280);
+  if(!t) return;
+  const ap=aporteDe(S.me);
+  S.editando=null; S.draft.edit='';
+  guardarAporte({ideas:ap.ideas.map(i=>i.k===k?{k:i.k,t,c:ultimaCarta()}:i)});
 }
 function quitarIdea(k){const ap=aporteDe(S.me);guardarAporte({ideas:ap.ideas.filter(i=>i.k!==k)});}
 
@@ -776,8 +811,12 @@ function renderCajon(forzar){
 
     const ap=aporteDe(S.me);
     const sec=el('div',{class:'sec'},el('h3',{text:'Tus ideas ('+ap.ideas.length+')'}));
-    const cartaOk=e.activa!==null&&e.volteadas.includes(e.activa);
-    if(cartaOk){const cc=CARTAS[e.mazo[e.activa]];sec.append(el('div',{class:'cartica'},el('b',{text:cc.t}),el('span',{text:cc.d})));}
+    const jl=enJuego(); const cartaOk=jl.length>0;
+    if(cartaOk){
+      sec.append(el('p',{class:'nota',text:jl.length===1?'Tus ideas deben cumplir esta restricción:':'Tus ideas deben cumplir las '+jl.length+' restricciones a la vez:'}));
+      sec.append(el('div',{class:'pila'},jl.slice().reverse().map((cid,n)=>el('div',{class:'cartica'+(n===0?'':' vieja')},
+        el('b',{},CARTAS[cid].t,n===0&&jl.length>1?el('em',{text:'Nueva'}):null),el('span',{text:CARTAS[cid].d})))));
+    }
     const ideasOn=e.fase==='ideas'&&cartaOk&&S.canWrite;
     if(!ideasOn) sec.append(el('p',{class:'nota',text:e.fase==='votacion'||e.fase==='cierre'?'La ronda de ideas terminó.':'Las ideas se abren cuando alguien de la mesa voltee la primera carta.'}));
     const inp=el('input',{type:'text',id:'idea',maxlength:'280',placeholder:'Escribe una idea y pulsa Enter',value:S.draft.idea,disabled:!ideasOn,'aria-label':'Nueva idea'});
@@ -785,9 +824,25 @@ function renderCajon(forzar){
     inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();agregarIdea();}});
     sec.append(el('div',{class:'fila'},inp,el('button',{class:'btn-pri',type:'button',disabled:!ideasOn,onclick:agregarIdea},'Agregar')));
     if(ap.ideas.length){
-      sec.append(el('ul',{class:'ideas'},ap.ideas.slice().reverse().map(i=>el('li',{},
-        el('span',{},el('span',{class:'tx',text:i.t}),Number.isInteger(i.c)&&CARTAS[i.c]?el('span',{class:'tg',text:CARTAS[i.c].t}):null),
-        (e.fase==='ideas'||e.fase==='pregunta')?el('button',{class:'x',type:'button','aria-label':'Borrar idea',onclick:()=>quitarIdea(i.k)},'×'):null))));
+      const total=jl.length;
+      const desfasadas=ap.ideas.filter(i=>cartasDeIdea(i.c).length<total).length;
+      if(ideasOn&&desfasadas) sec.append(el('p',{class:'nota aviso-aj',text:desfasadas===1?'Tienes 1 idea de una ronda anterior. Ajústala para que cumpla también la nueva restricción.':'Tienes '+desfasadas+' ideas de rondas anteriores. Ajústalas para que cumplan también la nueva restricción.'}));
+      sec.append(el('ul',{class:'ideas'},ap.ideas.slice().reverse().map(i=>{
+        const cumple=cartasDeIdea(i.c).length; const vieja=cumple<total;
+        if(S.editando===i.k&&ideasOn){
+          const ed=el('input',{type:'text',id:'edit-idea',maxlength:'280',value:S.draft.edit,'aria-label':'Ajustar idea'});
+          ed.addEventListener('input',()=>{S.draft.edit=ed.value;});
+          ed.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ajustarIdea(i.k);}if(ev.key==='Escape'){ev.stopPropagation();S.editando=null;renderCajon(true);}});
+          return el('li',{class:'editando'},el('div',{class:'ed'},ed,
+            el('div',{class:'fila'},el('button',{class:'btn-pri',type:'button',onclick:()=>ajustarIdea(i.k)},'Guardar ajuste'),
+              el('button',{class:'btn-sec',type:'button',onclick:()=>{S.editando=null;renderCajon(true);}},'Cancelar'))));
+        }
+        return el('li',{class:vieja?'vieja':''},
+          el('span',{},el('span',{class:'tx',text:i.t}),
+            cumple?el('span',{class:'tg',text:vieja?('Cumple '+cumple+' de '+total+' restricciones'):(total>1?'Cumple las '+total+' restricciones':'Cumple: '+CARTAS[i.c].t)}):null,
+            vieja&&ideasOn?el('button',{class:'ajustar',type:'button',onclick:()=>{S.editando=i.k;S.draft.edit=i.t;renderCajon(true);setTimeout(()=>{const n=$('#edit-idea');if(n){n.focus();n.select();}},20);}},'Ajustar'):null),
+          (e.fase==='ideas'||e.fase==='pregunta')?el('button',{class:'x',type:'button','aria-label':'Borrar idea',onclick:()=>quitarIdea(i.k)},'×'):null);
+      })));
     }
     kids.push(sec);
   } else if(holder){
@@ -838,7 +893,7 @@ function resumenTexto(){
   for(const [autor] of S.aport){const ap=aporteDe(autor);if(!ap.hmw.trim())continue;const dueño=S.part.get(ap.carpeta);lines.push('- ['+areaOf(dueño&&dueño.area).nombre+'] '+ap.hmw.trim());}
   lines.push('','Ideas por votos:');
   ideas.slice().sort((a,b)=>(cnt.get(b.key)||0)-(cnt.get(a.key)||0)).forEach((i,n)=>{
-    const c=Number.isInteger(i.c)&&CARTAS[i.c]?' (carta: '+CARTAS[i.c].t+')':'';
+    const c=cartasDeIdea(i.c).length?' (restricciones: '+nombresCartas(cartasDeIdea(i.c))+')':'';
     lines.push((n+1)+'. '+i.t+c+' — '+(cnt.get(i.key)||0)+' votos');
   });
   return lines.join('\n');
@@ -867,7 +922,7 @@ function renderMuro(e){
         el('div',{class:'notas'},lista.map(i=>{
           const mia=i.autor===S.me, si=mios.includes(i.key);
           return el('div',{class:'post'},el('span',{class:'tx',text:i.t}),
-            el('span',{class:'pie'},el('span',{text:Number.isInteger(i.c)&&CARTAS[i.c]?CARTAS[i.c].t:''}),
+            el('span',{class:'pie'},el('span',{title:nombresCartas(cartasDeIdea(i.c)),text:(n=>n>1?n+' restricciones':(n?CARTAS[i.c].t:''))(cartasDeIdea(i.c).length)}),
               mia?el('span',{text:'Tuya'}):el('button',{class:'votar'+(si?' si':''),type:'button','aria-pressed':si?'true':'false',disabled:!S.canWrite||!S.me,onclick:()=>toggleVoto(i.key)},si?'Votada':'Votar')));
         }))));
     }
@@ -879,7 +934,7 @@ function renderMuro(e){
       return el('li',{class:top?'top':''},
         el('span',{class:'n'},String(v),el('small',{text:v===1?'voto':'votos'})),
         el('div',{},el('div',{},i.t,top?el('span',{class:'chip',text:'Al pitch'}):null),
-          el('div',{class:'meta',text:'Problema de '+ar.nombre+(ap.hmw.trim()?' · '+ap.hmw.trim():'')+(Number.isInteger(i.c)&&CARTAS[i.c]?' · Carta: '+CARTAS[i.c].t:'')})));
+          el('div',{class:'meta',text:'Problema de '+ar.nombre+(ap.hmw.trim()?' · '+ap.hmw.trim():'')+(cartasDeIdea(i.c).length?' · Restricciones: '+nombresCartas(cartasDeIdea(i.c)):'')})));
     })));
     const zona=el('div',{});
     kids.push(el('div',{class:'muro-cab'},el('button',{class:'btn',type:'button',onclick:()=>{
